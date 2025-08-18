@@ -306,15 +306,11 @@ class VoiceClient(VoiceProtocol):
         if not self._handshaking:
             # If we're not handshaking then we need to terminate our previous connection in the websocket
 
-            # await self.ws.close(4000)
+            if self.ws is None or self.ws is MISSING:
+                _log.warning("ws unset or missing... close(4000) skipped.")
+                return
 
-            # Éviter crash si self.ws n’est pas une vraie websocket (placeholder)
-            ws = getattr(self, "ws", None)
-            if not ws or isinstance(ws, _MissingSentinel):
-                self._log.warning("on_voice_server_update: ws non valide, skip close()")
-            else:
-                await ws.close(4000)
-
+            await self.ws.close(4000)
             return
 
         self._voice_server_complete.set()
@@ -658,15 +654,11 @@ class VoiceClient(VoiceProtocol):
         encoded_data = self.encoder.encode(data, self.encoder.SAMPLES_PER_FRAME) if encode else data
         packet = self._get_voice_packet(encoded_data)
         try:
-            # self.socket.sendto(packet, (self.endpoint_ip, self.voice_port))
-
-            #  Sécurité : éviter crash si endpoint non défini (_MissingSentinel)
-            endpoint = getattr(self, "endpoint_ip", None)
-            if not endpoint or isinstance(endpoint, _MissingSentinel) or "Missing" in str(endpoint):
-                self._log.warning("send_audio_packet skipped: endpoint_ip invalide ou manquant")
+            if self.endpoint_ip is None or self.endpoint_ip is MISSING:
+                _log.warning("endpoint_ip invalid... skipped sending.")
                 return
 
-            self.socket.sendto(packet, (endpoint, self.voice_port))
+            self.socket.sendto(packet, (self.endpoint_ip, self.voice_port))
         except BlockingIOError:
             _log.warning(
                 "A packet has been dropped (seq: %s, timestamp: %s)", self.sequence, self.timestamp
